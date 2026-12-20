@@ -1483,12 +1483,28 @@
     document.body.classList.toggle('mode-dictation', state.dictationMode);
     btnDictation.classList.toggle('is-active', state.dictationMode);
     btnDictation.setAttribute('aria-pressed', String(state.dictationMode));
-    updateCharHeader();
 
     if (state.dictationMode) {
+      // 开启听写时自动清空已写的字并重置笔顺进度
+      cancelBrushAnimations();
+      clearHintAnimation();
+      dismissUndoClearToast();
+      brush.active = false;
+      simpleStroke.active = false;
+      state.activePointerId = null;
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      practiceGrid.classList.remove('is-celebrate', 'is-shake');
+      resetStrokeHistory();
+
       showFeedback('已开启听写模式，请根据读音书写', 'info', 2000);
       speakCurrentChar();
     } else {
+      updateCharHeader();
       showFeedback('已关闭听写模式', 'info', 1400);
     }
   }
