@@ -1,7 +1,7 @@
 {
   "name": "习字 · XiZi",
   "short_name": "习字",
-  "description": "面向小学华文一至四年级识写字的 iPad 习字应用（田字格/米字格、楷体临摹、实时笔顺侦测与听写）",
+  "description": "面向小学华文一至四年级识写字的触控习字应用（田字格/米字格、楷体临摹、实时笔顺侦测与听写）",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,8 +1,8 @@
 # XiZi · 习字
 
-面向新加坡《欢乐伙伴 2.0》小学华文一至四年级识写字（666 字）的 iPad 触控习字应用，集成仿真毛笔、实色马克笔、田字格/米字格、楷体临摹、实时笔顺侦测、拼音发音与听写模式。
+面向新加坡《欢乐伙伴 2.0》小学华文一至四年级识写字（666 字）的触控习字应用，适配各类平板、手机与电脑，集成仿真毛笔、实色马克笔、田字格/米字格、楷体临摹、实时笔顺侦测、拼音发音与听写模式。
 
-A touch-friendly Chinese handwriting practice web app for Singapore Primary 1–4 writing characters (666 characters), featuring a realistic brush engine, solid marker, Tian/Mi character grids, Kaiti tracing templates, real-time stroke-order detection, pinyin audio, and dictation mode.
+A touch-friendly Chinese handwriting practice web app for Singapore Primary 1–4 writing characters (666 characters) across tablets, phones, and desktops, featuring a realistic brush engine, solid marker, Tian/Mi character grids, Kaiti tracing templates, real-time stroke-order detection, pinyin audio, and dictation mode.
 
 ---
 
@@ -28,6 +28,6 @@ A touch-friendly Chinese handwriting practice web app for Singapore Primary 1–
 
 **Stroke History, Undo & Redo**: Retains the brush, marker, eraser, 7-color palette, and global stroke-size slider, adding per-stroke **Undo** and **Redo** (synced with stroke-order progress) plus one-tap Clear with 3-second Undo Clear.
 
-**PWA 离线可用**：内置 Web App Manifest 与 Service Worker，支持添加到 iPad 主屏幕全屏离线使用。
+**PWA 离线可用**：内置 Web App Manifest 与 Service Worker，支持添加到平板、手机或电脑主屏幕全屏离线使用。
 
-**Offline-Ready PWA**: Includes Web App Manifest and Service Worker for standalone full-screen installation and offline classroom use on iPad.
+**Offline-Ready PWA**: Includes Web App Manifest and Service Worker for standalone full-screen installation and offline use on tablets, phones, and desktops.
