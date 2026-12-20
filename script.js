@@ -113,6 +113,7 @@
     preStrokeSnapshot: null,
     currentStrokeRawPts: [],
     matchedCount: 0,
+    acceptedStrokes: [],
     dictationOffsetX: 0,
     dictationOffsetY: 0,
     dictationOffsetSamples: 0,
@@ -205,6 +206,7 @@
       {
         snapshot: captureCanvasSnapshot(),
         matchedCount: 0,
+        acceptedStrokes: [],
         offsetX: 0,
         offsetY: 0,
         offsetSamples: 0,
@@ -213,6 +215,7 @@
     ];
     state.redoStack = [];
     state.matchedCount = 0;
+    state.acceptedStrokes = [];
     state.dictationOffsetX = 0;
     state.dictationOffsetY = 0;
     state.dictationOffsetSamples = 0;
@@ -225,6 +228,7 @@
     state.undoStack.push({
       snapshot: captureCanvasSnapshot(),
       matchedCount: state.matchedCount,
+      acceptedStrokes: state.acceptedStrokes.slice(),
       offsetX: state.dictationOffsetX,
       offsetY: state.dictationOffsetY,
       offsetSamples: state.dictationOffsetSamples,
@@ -240,6 +244,7 @@
   function applyHistoryEntry(entry) {
     restoreCanvasSnapshot(entry.snapshot);
     state.matchedCount = entry.matchedCount;
+    state.acceptedStrokes = (entry.acceptedStrokes || []).slice();
     state.dictationOffsetX = entry.offsetX;
     state.dictationOffsetY = entry.offsetY;
     state.dictationOffsetSamples = entry.offsetSamples;
@@ -792,14 +797,14 @@
     const isDot = tLen < 125;
     let passed = false;
     if (isDot) {
-      passed = midDist < 185 * tolScale && uLen < 310 * tolScale;
+      passed = midDist < 170 * tolScale && uLen < 300 * tolScale;
     } else {
       const dirOk = fwdDist <= revDist * 0.88;
       passed =
         dirOk &&
-        fwdDist < 190 * tolScale &&
-        startDist < 235 * tolScale &&
-        endDist < 235 * tolScale &&
+        fwdDist < 150 * tolScale &&
+        startDist < 180 * tolScale &&
+        endDist < 190 * tolScale &&
         lenRatio >= 0.4 &&
         lenRatio <= 2.25;
     }
@@ -816,6 +821,64 @@
       tResampled,
       tLen
     };
+  }
+
+  function pointToSegmentDist(p, a, b) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-6) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  }
+
+  function segmentsIntersect(a, b, c, d) {
+    const ccw = (p1, p2, p3) => (p3[1] - p1[1]) * (p2[0] - p1[0]) > (p2[1] - p1[1]) * (p3[0] - p1[0]);
+    return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
+  }
+
+  function polylineMinDistance(p1, p2) {
+    for (let i = 0; i < p1.length - 1; i++) {
+      for (let j = 0; j < p2.length - 1; j++) {
+        if (segmentsIntersect(p1[i], p1[i + 1], p2[j], p2[j + 1])) return 0;
+      }
+    }
+    let minD = Infinity;
+    for (let i = 0; i < p1.length; i++) {
+      for (let j = 0; j < p2.length - 1; j++) {
+        const d = pointToSegmentDist(p1[i], p2[j], p2[j + 1]);
+        if (d < minD) minD = d;
+      }
+    }
+    for (let i = 0; i < p2.length; i++) {
+      for (let j = 0; j < p1.length - 1; j++) {
+        const d = pointToSegmentDist(p2[i], p1[j], p1[j + 1]);
+        if (d < minD) minD = d;
+      }
+    }
+    return minD;
+  }
+
+  /**
+   * 笔画间相离/相连拓扑检查：区分「八」与「人/入」、「儿」与「几」等形近字
+   */
+  function checkStrokeTopology(uResampled, expectedIdx, allMedians) {
+    const tCurr = resamplePolyline(allMedians[expectedIdx], 16);
+    for (let j = 0; j < state.acceptedStrokes.length && j < expectedIdx; j++) {
+      const uPrev = state.acceptedStrokes[j];
+      if (!uPrev) continue;
+      const tPrev = resamplePolyline(allMedians[j], 16);
+      const tDist = polylineMinDistance(tCurr, tPrev);
+      const uDist = polylineMinDistance(uResampled, uPrev);
+
+      if (tDist >= 130 && uDist < 42) {
+        return `第 ${expectedIdx + 1} 笔和第 ${j + 1} 笔不能相连，要分开写`;
+      }
+      if (tDist <= 42 && uDist > 145) {
+        return `第 ${expectedIdx + 1} 笔要和第 ${j + 1} 笔相连，不要分太开`;
+      }
+    }
+    return null;
   }
 
   function isStrokeInsideGrid(rawPts) {
@@ -966,9 +1029,11 @@
     const uResampled = resamplePolyline(normPts, 16);
     const uLen = polylineLength(normPts);
     const expectedEval = evaluateStrokeAgainstTarget(uResampled, uLen, data.m[expectedIdx], state.dictationMode);
+    const topoError = expectedEval.passed ? checkStrokeTopology(uResampled, expectedIdx, data.m) : null;
 
-    if (expectedEval.passed) {
+    if (expectedEval.passed && !topoError) {
       clearHintAnimation();
+      state.acceptedStrokes.push(uResampled);
       state.matchedCount += 1;
 
       // 听写模式下累计轻微偏移量，适应学生整体写偏一点的情况
@@ -1001,10 +1066,12 @@
     }
 
     // 未通过：诊断具体错误原因
-    let errorMsg = `第 ${expectedIdx + 1} 笔形状不太对，跟着红线再试一次`;
+    let errorMsg = topoError || `第 ${expectedIdx + 1} 笔形状不太对，跟着红线再试一次`;
 
-    // 1) 方向写反了
-    if (!expectedEval.isDot && expectedEval.revDist < 200 && expectedEval.revDist < expectedEval.fwdDist * 0.85) {
+    // 1) 拓扑错误（如该分开却连在一起）优先直接提示
+    if (topoError) {
+      // 保持 topoError
+    } else if (!expectedEval.isDot && expectedEval.revDist < 200 && expectedEval.revDist < expectedEval.fwdDist * 0.85) {
       const dirText = describeDirection(expectedEval.tResampled);
       errorMsg = `方向写反了：第 ${expectedIdx + 1} 笔应${dirText}写`;
     } else {
@@ -1568,6 +1635,7 @@
       undoStack: state.undoStack.slice(),
       redoStack: state.redoStack.slice(),
       matchedCount: state.matchedCount,
+      acceptedStrokes: state.acceptedStrokes.slice(),
       offsetX: state.dictationOffsetX,
       offsetY: state.dictationOffsetY,
       offsetSamples: state.dictationOffsetSamples,
@@ -1598,6 +1666,7 @@
     state.undoStack = snap.undoStack;
     state.redoStack = snap.redoStack;
     state.matchedCount = snap.matchedCount;
+    state.acceptedStrokes = (snap.acceptedStrokes || []).slice();
     state.dictationOffsetX = snap.offsetX;
     state.dictationOffsetY = snap.offsetY;
     state.dictationOffsetSamples = snap.offsetSamples;
